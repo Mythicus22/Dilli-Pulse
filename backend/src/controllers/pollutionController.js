@@ -151,6 +151,72 @@ class PollutionController {
             });
         }
     }
+    // Get all unique active monitoring stations (CPCB/DPCC or WAQI)
+    getAllStations = async (req, res) => {
+        try {
+            const wards = await this.pipeline.getAllWardsData();
+            const map = new Map();
+            for (const w of wards) {
+                const uid = w.station_uid || w.idx;
+                if (!uid || map.has(uid)) continue;
+                map.set(uid, {
+                    uid,
+                    name: w.city_name || "Station #" + uid,
+                    aqi: w.aqi,
+                    dominentpol: w.dominentpol,
+                    coordinates: Array.isArray(w.city_geo) ? { lat: w.city_geo[0], lng: w.city_geo[1] } : null,
+                    iaqi: {
+                        pm25: w.iaqi_pm25,
+                        pm10: w.iaqi_pm10,
+                        no2: w.iaqi_no2,
+                        o3: w.iaqi_o3,
+                        so2: w.iaqi_so2,
+                        co: w.iaqi_co,
+                    },
+                    data_source: w.data_source || "WAQI/CPCB",
+                    lastUpdated: w.timestamp_ist_iso || w.generated_at_ist,
+                });
+            }
+            const stations = Array.from(map.values()).sort((a, b) => (b.aqi || 0) - (a.aqi || 0));
+            res.json({
+                success: true,
+                data: { stations, total: stations.length }
+            });
+        } catch (error) {
+            console.error("Error in getAllStations:", error);
+            res.status(500).json({ success: false, message: "Internal server error", error: error.message });
+        }
+    }
+
+    // Get nearest official station AQI based on citizen GPS coordinates
+    getNearestAQI = async (req, res) => {
+        try {
+            const lat = parseFloat(req.query.lat);
+            const lon = parseFloat(req.query.lon);
+            if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Valid lat and lon query parameters are required"
+                });
+            }
+            const nearest = await this.pipeline.getNearestReading(lat, lon);
+            if (!nearest) {
+                return res.status(404).json({
+                    success: false,
+                    message: "No monitoring stations available"
+                });
+            }
+            res.json({
+                success: true,
+                data: nearest
+            });
+        } catch (error) {
+            console.error("Error in getNearestAQI:", error);
+            res.status(500).json({ success: false, message: "Internal server error", error: error.message });
+        }
+    }
+
+
 
     // Get pollution trends for a ward
     getWardTrends = async (req, res) => {

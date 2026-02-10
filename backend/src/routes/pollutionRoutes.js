@@ -10,6 +10,8 @@ router.get('/ward/:wardNumber/sources', pollutionController.getPollutionSources)
 
 // General pollution data routes
 router.get('/wards', pollutionController.getAllWards);
+router.get('/stations', pollutionController.getAllStations);
+router.get('/nearest', pollutionController.getNearestAQI);
 router.get('/hotspots', pollutionController.getHotspots);
 router.get('/zones/summary', pollutionController.getZoneSummary);
 router.get('/report/daily', pollutionController.getDailyReport);
