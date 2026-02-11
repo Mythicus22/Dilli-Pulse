@@ -22,8 +22,10 @@ exports.getDashboardData = async (req, res) => {
             };
         });
 
-        // Calculate Stats
-        const avgAqi = enrichedWards.reduce((acc, curr) => acc + curr.aqi, 0) / enrichedWards.length;
+        // Calculate Stats safely
+        const avgAqi = enrichedWards.length > 0
+            ? enrichedWards.reduce((acc, curr) => acc + curr.aqi, 0) / enrichedWards.length
+            : 0;
         const criticalWards = enrichedWards.filter(w => w.aqi > 300).length;
 
         // Sort for rankings (worst first)
@@ -38,7 +40,6 @@ exports.getDashboardData = async (req, res) => {
                 totalWards: enrichedWards.length
             }
         });
-
     } catch (error) {
         console.error("Dashboard Error:", error);
         res.status(500).json({ success: false, message: "Internal Server Error" });
