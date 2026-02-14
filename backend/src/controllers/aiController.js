@@ -1,35 +1,43 @@
 const axios = require('axios');
 
-const LYZR_CONFIG = {
-  API_URL: 'https://agent-prod.studio.lyzr.ai/v3/inference/chat/',
-  API_KEY: 'sk-default-EiUxVZWVhWT0SRuI7bHOK4oKm7oUoNzD',
-  AGENT_ID: '696369a3d09b5523633492f9',
-  USER_ID: 'devanshparti@gmail.com'
-};
+const getLyzrConfig = () => ({
+  API_URL: process.env.LYZR_API_URL || 'https://agent-prod.studio.lyzr.ai/v3/inference/chat/',
+  API_KEY: process.env.LYZR_API_KEY,
+  AGENT_ID: process.env.LYZR_AGENT_ID,
+  USER_ID: process.env.LYZR_USER_ID || 'dilli-pulse-user'
+});
 
 class AIController {
   async chatWithAgent(req, res) {
     try {
-      const { message, sessionId, context } = req.body;
+      const { message, sessionId } = req.body;
+      const cfg = getLyzrConfig();
 
       if (!message) {
-        return res.status(400).json({ 
-          success: false, 
-          message: 'Message is required' 
+        return res.status(400).json({
+          success: false,
+          message: 'Message is required'
+        });
+      }
+
+      if (!cfg.API_KEY || !cfg.AGENT_ID) {
+        return res.status(503).json({
+          success: false,
+          message: 'LYZR_API_KEY or LYZR_AGENT_ID is not configured in backend/.env'
         });
       }
 
       const requestData = {
-        user_id: LYZR_CONFIG.USER_ID,
-        agent_id: LYZR_CONFIG.AGENT_ID,
-        session_id: sessionId || `${LYZR_CONFIG.AGENT_ID}-${Date.now()}`,
-        message: message
+        user_id: cfg.USER_ID,
+        agent_id: cfg.AGENT_ID,
+        session_id: sessionId || `${cfg.AGENT_ID}-${Date.now()}`,
+        message
       };
 
-      const response = await axios.post(LYZR_CONFIG.API_URL, requestData, {
+      const response = await axios.post(cfg.API_URL, requestData, {
         headers: {
           'Content-Type': 'application/json',
-          'x-api-key': LYZR_CONFIG.API_KEY
+          'x-api-key': cfg.API_KEY
         }
       });
 
@@ -40,7 +48,6 @@ class AIController {
           sessionId: requestData.session_id
         }
       });
-
     } catch (error) {
       console.error('AI Agent Error:', error.response?.data || error.message);
       res.status(500).json({
@@ -54,20 +61,26 @@ class AIController {
   async getHealthAdvisory(req, res) {
     try {
       const { aqi, wardId } = req.body;
-      
-      const message = `HEALTH_ADVISORY AQI ${aqi} Ward ${wardId}`;
-      
+      const cfg = getLyzrConfig();
+
+      if (!cfg.API_KEY || !cfg.AGENT_ID) {
+        return res.status(503).json({
+          success: false,
+          message: 'LYZR_API_KEY or LYZR_AGENT_ID is not configured in backend/.env'
+        });
+      }
+
       const requestData = {
-        user_id: LYZR_CONFIG.USER_ID,
-        agent_id: LYZR_CONFIG.AGENT_ID,
+        user_id: cfg.USER_ID,
+        agent_id: cfg.AGENT_ID,
         session_id: `health-${Date.now()}`,
-        message: message
+        message: `HEALTH_ADVISORY AQI ${aqi} Ward ${wardId}`
       };
 
-      const response = await axios.post(LYZR_CONFIG.API_URL, requestData, {
+      const response = await axios.post(cfg.API_URL, requestData, {
         headers: {
           'Content-Type': 'application/json',
-          'x-api-key': LYZR_CONFIG.API_KEY
+          'x-api-key': cfg.API_KEY
         }
       });
 
@@ -75,7 +88,6 @@ class AIController {
         success: true,
         advisory: response.data.response || response.data.message || response.data
       });
-
     } catch (error) {
       console.error('Health Advisory Error:', error.response?.data || error.message);
       res.status(500).json({
@@ -88,20 +100,26 @@ class AIController {
   async getGovtAction(req, res) {
     try {
       const { aqi, wardId, pollutionLevel } = req.body;
-      
-      const message = `GOVT_ACTION AQI ${aqi} Ward ${wardId} Level ${pollutionLevel}`;
-      
+      const cfg = getLyzrConfig();
+
+      if (!cfg.API_KEY || !cfg.AGENT_ID) {
+        return res.status(503).json({
+          success: false,
+          message: 'LYZR_API_KEY or LYZR_AGENT_ID is not configured in backend/.env'
+        });
+      }
+
       const requestData = {
-        user_id: LYZR_CONFIG.USER_ID,
-        agent_id: LYZR_CONFIG.AGENT_ID,
+        user_id: cfg.USER_ID,
+        agent_id: cfg.AGENT_ID,
         session_id: `govt-${Date.now()}`,
-        message: message
+        message: `GOVT_ACTION AQI ${aqi} Ward ${wardId} Level ${pollutionLevel}`
       };
 
-      const response = await axios.post(LYZR_CONFIG.API_URL, requestData, {
+      const response = await axios.post(cfg.API_URL, requestData, {
         headers: {
           'Content-Type': 'application/json',
-          'x-api-key': LYZR_CONFIG.API_KEY
+          'x-api-key': cfg.API_KEY
         }
       });
 
@@ -109,7 +127,6 @@ class AIController {
         success: true,
         action: response.data.response || response.data.message || response.data
       });
-
     } catch (error) {
       console.error('Govt Action Error:', error.response?.data || error.message);
       res.status(500).json({
