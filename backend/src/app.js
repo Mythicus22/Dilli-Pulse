@@ -2,8 +2,8 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const config = require('./config/env');
+const { securityHeaders, createRateLimiter } = require('./middleware/security');
 const dashboardController = require('./controllers/dashboardController');
-const wardController = require('./controllers/wardController');
 const testController = require('./controllers/testController');
 const otpRoutes = require('./routes/otpRoutes');
 const userRoutes = require('./routes/userRoutes');
@@ -25,46 +25,29 @@ const dataScheduler = new DataSchedulerService();
 
 const app = express();
 
-// Middleware
+// Security & Middleware
+app.use(securityHeaders);
 app.use(cors());
-app.use(express.json());
+app.use(createRateLimiter({ windowMs: 60 * 1000, max: 240 }));
+app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 // Routes
-// Test endpoints
 app.get('/api/test', testController.testConnection);
 app.get('/api/wards', testController.getBasicWards);
 app.get('/api/wards/:wardId', testController.getBasicWard);
 
-// 1. Authority Dashboard Data (Aggregated)
 app.get('/api/pollution/dashboard', dashboardController.getDashboardData);
 
-// 3. OTP Routes
 app.use('/api/otp', otpRoutes);
-
-// 4. User Routes
 app.use('/api/users', userRoutes);
-
-// 5. Auth Routes
 app.use('/api/auth', authRoutes);
-
-// 6. Complaint Routes
 app.use('/api/complaints', complaintRoutes);
-
-// 7. Enhanced Pollution Routes
 app.use('/api/pollution', pollutionRoutes);
-
-// 8. AI Agent Routes
 app.use('/api/ai', aiRoutes);
-
-// 9. Email Alerts Routes
 app.use('/api/alerts', alertsRoutes);
-
-// 10. Pollution Credits Routes
 app.use('/api/credits', creditsRoutes);
-
-// 11. Waterlogging Routes
 app.use('/api/waterlogging', waterloggingRoutes);
 
 // Health Check
@@ -80,23 +63,22 @@ app.use((err, req, res, next) => {
 if (require.main === module) {
     app.listen(config.PORT, () => {
         console.log(`Server running on port ${config.PORT} in ${config.NODE_ENV} mode`);
-        
-        // Start the data scheduler in production
-        if (config.NODE_ENV === 'production') {
-            console.log('Starting data scheduler...');
+
+        // Start WAQI station scheduler when in production or explicitly enabled via ENABLE_SCHEDULER=true
+        const shouldStartScheduler = config.NODE_ENV === 'production' || process.env.ENABLE_SCHEDULER === 'true';
+        if (shouldStartScheduler) {
             dataScheduler.start();
         } else {
-            console.log('Data scheduler not started in development mode. Use /api/pollution/update to manually update data.');
+            console.log('Data scheduler disabled. Set ENABLE_SCHEDULER=true or call POST /api/pollution/update manually.');
         }
     });
-    
-    // Graceful shutdown
+
     process.on('SIGTERM', () => {
         console.log('SIGTERM received, shutting down gracefully...');
         dataScheduler.stop();
         process.exit(0);
     });
-    
+
     process.on('SIGINT', () => {
         console.log('SIGINT received, shutting down gracefully...');
         dataScheduler.stop();
