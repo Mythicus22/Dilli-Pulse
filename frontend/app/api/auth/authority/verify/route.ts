@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:5001';
+const BACKEND_URL = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5001';
 
 export async function GET(request: NextRequest) {
   try {
-    const authorization = request.headers.get('authorization');
-    
+    const authHeader = request.headers.get('authorization');
+    const cookieToken = request.cookies.get('authorityToken')?.value;
+    const authorization = authHeader || (cookieToken ? `Bearer ${cookieToken}` : null);
+
     if (!authorization) {
       return NextResponse.json(
-        { message: 'No authorization header' },
+        { message: 'No authorization token' },
         { status: 401 }
       );
     }
@@ -17,12 +19,11 @@ export async function GET(request: NextRequest) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': authorization,
+        Authorization: authorization,
       },
     });
 
     const data = await response.json();
-
     return NextResponse.json(data, { status: response.status });
   } catch (error) {
     console.error('Authority verify API error:', error);
