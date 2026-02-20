@@ -3,33 +3,26 @@ import type { NextRequest } from 'next/server';
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  
-  // Allow all public routes
-  const publicRoutes = [
-    '/',
-    '/role-select',
-    '/citizen',
-    '/auth',
-    '/api'
-  ];
-  
-  // Check if the current path is public or starts with a public route
-  const isPublicRoute = publicRoutes.some(route => 
-    pathname === route || pathname.startsWith(`${route}/`)
-  );
-  
-  // Allow authority routes (they handle their own authentication)
-  if (pathname.startsWith('/authority')) {
+
+  // Citizens can view all /citizen routes without logging in
+  if (pathname === '/citizen' || pathname.startsWith('/citizen/')) {
     return NextResponse.next();
   }
-  
-  if (isPublicRoute) {
+
+  // Authorities MUST be authenticated to access any /authority route
+  if (pathname === '/authority' || pathname.startsWith('/authority/')) {
+    const token = request.cookies.get('authorityToken')?.value;
+    if (!token) {
+      const signInUrl = new URL('/auth/authority/sign-in', request.url);
+      signInUrl.searchParams.set('next', pathname);
+      return NextResponse.redirect(signInUrl);
+    }
     return NextResponse.next();
   }
-  
+
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/((?!.+\\.[\\w]+$|_next).*)", "/", "/(api|trpc)(.*)"],
+  matcher: ['/authority/:path*', '/citizen/:path*', '/authority', '/citizen'],
 };
