@@ -10,7 +10,7 @@ interface Ward {
   aqi: number;
   status: string;
   ranking?: number;
-  coordinates: {
+  coordinates?: {
     lat: number;
     lng: number;
   };
@@ -20,15 +20,6 @@ interface DelhiGeographicalMapProps<T extends Ward> {
   wards: T[];
   onWardSelect: (ward: T) => void;
 }
-
-// Delhi ward coordinates (actual geographical locations)
-const WARD_COORDINATES: { [key: string]: { lat: number; lng: number } } = {
-  'Ward 1': { lat: 28.8544, lng: 77.0917 },
-  'Ward 2': { lat: 28.8200, lng: 77.1100 },
-  'Ward 3': { lat: 28.8300, lng: 77.1200 },
-  'Ward 4': { lat: 28.8044, lng: 77.1436 },
-  'Ward 5': { lat: 28.7800, lng: 77.1500 }
-};
 
 export default function DelhiGeographicalMap<T extends Ward>({ wards, onWardSelect }: DelhiGeographicalMapProps<T>) {
   const mapRef = useRef<HTMLDivElement>(null);
@@ -44,23 +35,25 @@ export default function DelhiGeographicalMap<T extends Ward>({ wards, onWardSele
   useEffect(() => {
     if (!mapRef.current) return;
 
-    // Initialize map
     const map = L.map(mapRef.current).setView([28.6139, 77.2090], 10);
     mapInstanceRef.current = map;
 
-    // Add tile layer
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '© OpenStreetMap contributors'
     }).addTo(map);
 
-    // Add ward markers
     wards.forEach(ward => {
-      const coordinates = WARD_COORDINATES[ward.wardName] || { 
-        lat: 28.6139 + (Math.random() - 0.5) * 0.5, 
-        lng: 77.2090 + (Math.random() - 0.5) * 0.5 
-      };
-      
-      // Create custom icon based on AQI
+      const hasValidCoords =
+        ward.coordinates &&
+        Number.isFinite(ward.coordinates.lat) &&
+        Number.isFinite(ward.coordinates.lng) &&
+        ward.coordinates.lat !== 0 &&
+        ward.coordinates.lng !== 0;
+
+      if (!hasValidCoords) return;
+
+      const { lat, lng } = ward.coordinates!;
+
       const customIcon = L.divIcon({
         className: 'custom-ward-marker',
         html: `
@@ -85,7 +78,7 @@ export default function DelhiGeographicalMap<T extends Ward>({ wards, onWardSele
         iconAnchor: [15, 15]
       });
 
-      const marker = L.marker([coordinates.lat, coordinates.lng], { icon: customIcon })
+      const marker = L.marker([lat, lng], { icon: customIcon })
         .addTo(map)
         .bindPopup(`
           <div style="min-width: 200px;">
@@ -101,19 +94,17 @@ export default function DelhiGeographicalMap<T extends Ward>({ wards, onWardSele
       });
     });
 
-    // Add Delhi boundary (approximate)
     const delhiBounds: L.LatLngBoundsExpression = [
       [28.4041, 76.8388],
       [28.8841, 77.3488]
     ];
-    
+
     L.rectangle(delhiBounds, {
       color: '#3b82f6',
       weight: 2,
-      fillOpacity: 0.1
+      fillOpacity: 0.08
     }).addTo(map);
 
-    // Cleanup
     return () => {
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
@@ -123,9 +114,9 @@ export default function DelhiGeographicalMap<T extends Ward>({ wards, onWardSele
   }, [wards, onWardSelect]);
 
   return (
-    <div className="w-full">
-      <div ref={mapRef} className="h-[400px] w-full rounded-xl border border-slate-200" />
-      
+    <div className="w-full relative z-0 isolate">
+      <div ref={mapRef} className="h-[400px] w-full rounded-xl border border-slate-200 relative z-0" />
+
       {/* Map Legend */}
       <div className="mt-4 grid grid-cols-4 gap-4 text-center">
         <div className="p-3 bg-green-50 rounded-lg">

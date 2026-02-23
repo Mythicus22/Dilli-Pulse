@@ -5,11 +5,10 @@ import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { useEffect } from "react";
 
-// Fix for default marker icon in Leaflet with Next.js
 const icon = L.icon({
   iconUrl: "https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon.png",
-  iconRetinaUrl: "https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon-2x.png",
-  shadowUrl: "https://unpkg.com/leaflet@1.7.1/dist/images/marker-shadow.png",
+  iconRetinaUrl: "https://unpkg.com/leaflet@1.7.1/images/marker-icon-2x.png",
+  shadowUrl: "https://unpkg.com/leaflet@1.7.1/images/marker-shadow.png",
   iconSize: [25, 41],
   iconAnchor: [12, 41],
   popupAnchor: [1, -34],
@@ -22,14 +21,12 @@ interface WardMapProps {
   name: string;
 }
 
-// Component to update map view when coordinates change
 function MapUpdater({ lat, lon }: { lat: number; lon: number }) {
   const map = useMap();
 
   useEffect(() => {
-    // Fly to new coordinates with smooth animation
     map.flyTo([lat, lon], 13, {
-      duration: 1.5, // Animation duration in seconds
+      duration: 1.5,
     });
   }, [lat, lon, map]);
 
@@ -38,7 +35,7 @@ function MapUpdater({ lat, lon }: { lat: number; lon: number }) {
 
 export default function WardMap({ lat, lon, name }: WardMapProps) {
   return (
-    <div className="h-full w-full rounded-2xl overflow-hidden z-0">
+    <div className="h-full w-full rounded-2xl overflow-hidden relative z-0 isolate">
       <MapContainer
         center={[lat, lon]}
         zoom={13}
@@ -60,4 +57,3 @@ export default function WardMap({ lat, lon, name }: WardMapProps) {
     </div>
   );
 }
-

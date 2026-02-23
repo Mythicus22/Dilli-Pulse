@@ -3,7 +3,6 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L, { LatLngExpression } from 'leaflet';
 
-// Define Interface
 export interface Ward {
     wardId: string;
     wardName: string;
@@ -25,7 +24,6 @@ interface PollutionMapProps {
     onSelectWard: (ward: Ward) => void;
 }
 
-// Fix for Leaflet marker icons in Next.js
 // @ts-ignore
 delete L.Icon.Default.prototype._getIconUrl;
 
@@ -46,14 +44,14 @@ function MapController({ center }: { center: LatLngExpression }) {
 }
 
 export default function PollutionMap({ wards, selectedWard, onSelectWard }: PollutionMapProps) {
-    const defaultCenter: LatLngExpression = [28.6139, 77.2090]; // Delhi Center
+    const defaultCenter: LatLngExpression = [28.6139, 77.2090];
 
     const getStatusColor = (aqi: number) => {
-        if (aqi <= 50) return { bg: '#22c55e', text: '#fff', border: '#15803d' };     // Good (Green)
-        if (aqi <= 100) return { bg: '#84cc16', text: '#fff', border: '#4d7c0f' };    // Moderate (Lime)
-        if (aqi <= 200) return { bg: '#eab308', text: '#fff', border: '#a16207' };    // Poor (Yellow)
-        if (aqi <= 300) return { bg: '#f97316', text: '#fff', border: '#c2410c' };    // Very Poor (Orange)
-        return { bg: '#ef4444', text: '#fff', border: '#b91c1c' };                    // Severe (Red)
+        if (aqi <= 50) return { bg: '#22c55e', text: '#fff', border: '#15803d' };
+        if (aqi <= 100) return { bg: '#84cc16', text: '#fff', border: '#4d7c0f' };
+        if (aqi <= 200) return { bg: '#eab308', text: '#fff', border: '#a16207' };
+        if (aqi <= 300) return { bg: '#f97316', text: '#fff', border: '#c2410c' };
+        return { bg: '#ef4444', text: '#fff', border: '#b91c1c' };
     };
 
     const createCustomIcon = (aqi: number) => {
@@ -78,12 +76,11 @@ export default function PollutionMap({ wards, selectedWard, onSelectWard }: Poll
             iconSize: [32, 32],
             iconAnchor: [16, 16],
             popupAnchor: [0, -20]
-
         });
     };
 
     return (
-        <div className="h-[500px] w-full rounded-xl overflow-hidden shadow-sm border border-slate-200 z-0">
+        <div className="h-[500px] w-full rounded-xl overflow-hidden shadow-sm border border-slate-200 relative z-0 isolate">
             <MapContainer center={defaultCenter} zoom={11} scrollWheelZoom={false} style={{ height: '100%', width: '100%', zIndex: 0 }}>
                 <TileLayer
                     attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
