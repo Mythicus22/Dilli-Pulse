@@ -1,9 +1,9 @@
-
 "use client";
 
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MessageSquare, X, Send, Mic, Volume2, VolumeX, Sparkles } from 'lucide-react';
+import { X, Send, Volume2, VolumeX, Sparkles } from 'lucide-react';
+import { usePollution } from '@/context/PollutionContext';
 
 interface Message {
   id: string;
@@ -11,8 +11,6 @@ interface Message {
   content: string;
   timestamp: Date;
 }
-
-import { usePollution } from '@/context/PollutionContext';
 
 export default function AIChatbot() {
   const { aqi, location, status } = usePollution();
@@ -40,7 +38,6 @@ export default function AIChatbot() {
 
   const speak = (text: string) => {
     if ('speechSynthesis' in window) {
-      // Cancel any ongoing speech
       window.speechSynthesis.cancel();
 
       if (isSpeaking) {
@@ -51,8 +48,7 @@ export default function AIChatbot() {
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.onend = () => setIsSpeaking(false);
       utterance.onerror = () => setIsSpeaking(false);
-      
-      // Select a nice voice if available
+
       const voices = window.speechSynthesis.getVoices();
       const preferredVoice = voices.find(voice => voice.name.includes('Google US English') || voice.name.includes('Samantha'));
       if (preferredVoice) utterance.voice = preferredVoice;
@@ -63,7 +59,7 @@ export default function AIChatbot() {
   };
 
   const handleSend = async (text: string = input) => {
-    if (!text.trim()) return;
+    if (!text.trim() || isLoading) return;
 
     const userMessage: Message = {
       id: Date.now().toString(),
@@ -77,12 +73,7 @@ export default function AIChatbot() {
     setIsLoading(true);
 
     try {
-      // Use real context from PollutionContext
-      const context = {
-        aqi,
-        location,
-        status
-      };
+      const context = { aqi, location, status };
 
       const response = await fetch('/api/ai/chat', {
         method: 'POST',
@@ -90,8 +81,12 @@ export default function AIChatbot() {
         body: JSON.stringify({ message: text, context })
       });
 
-      const data = await response.json();
-      
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.error || data.response || `Request failed (${response.status})`);
+      }
+
       const aiMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
@@ -100,18 +95,12 @@ export default function AIChatbot() {
       };
 
       setMessages(prev => [...prev, aiMessage]);
-      
-      // Auto-speak the response if it's not too long
-      if (data.response && data.response.length < 200) {
-        // speak(data.response); // Optional: Auto-speak
-      }
-
-    } catch (error) {
+    } catch (error: any) {
       console.error('Chat error:', error);
       setMessages(prev => [...prev, {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: "Sorry, I encountered an error. Please try again.",
+        content: error?.message || "Sorry, I encountered an error. Please try again.",
         timestamp: new Date()
       }]);
     } finally {
@@ -128,12 +117,13 @@ export default function AIChatbot() {
 
   return (
     <>
-      {/* Floating Toggle Button */}
+      {/* Floating Toggle Button - z-[1100] stays above Leaflet map panes (max z-index 1000) */}
       <motion.button
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
         onClick={() => setIsOpen(!isOpen)}
-        className="fixed bottom-6 right-6 z-50 p-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-full shadow-lg hover:shadow-xl transition-shadow flex items-center gap-2"
+        aria-label={isOpen ? "Close Vayu Bot" : "Open Vayu Bot"}
+        className="fixed bottom-6 right-6 z-[1100] p-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-full shadow-lg hover:shadow-xl transition-shadow flex items-center gap-2"
       >
         {isOpen ? <X size={24} /> : <Sparkles size={24} />}
         {!isOpen && <span className="font-medium pr-2">VAYU BOT</span>}
@@ -146,7 +136,7 @@ export default function AIChatbot() {
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            className="fixed bottom-24 right-6 z-50 w-96 max-w-[calc(100vw-48px)] bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[600px]"
+            className="fixed bottom-24 right-6 z-[1100] w-96 max-w-[calc(100vw-48px)] bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[600px]"
           >
             {/* Header */}
             <div className="p-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-between">
@@ -158,12 +148,13 @@ export default function AIChatbot() {
                   <h3 className="font-semibold">VAYU BOT</h3>
                   <p className="text-xs text-blue-100 flex items-center gap-1">
                     <span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"></span>
-                    Online 
+                    Online
                   </p>
                 </div>
               </div>
-              <button 
+              <button
                 onClick={() => setIsOpen(false)}
+                aria-label="Close chat"
                 className="p-1 hover:bg-white/20 rounded-lg transition-colors"
               >
                 <X size={18} />
@@ -179,9 +170,9 @@ export default function AIChatbot() {
                 >
                   <div
                     className={`
-                      max-w-[80%] p-3 rounded-2xl text-sm
-                      ${msg.role === 'user' 
-                        ? 'bg-blue-600 text-white rounded-br-none' 
+                      max-w-[80%] p-3 rounded-2xl text-sm whitespace-pre-line
+                      ${msg.role === 'user'
+                        ? 'bg-blue-600 text-white rounded-br-none'
                         : 'bg-white text-slate-800 border border-slate-200 rounded-bl-none shadow-sm'
                       }
                     `}
@@ -190,10 +181,11 @@ export default function AIChatbot() {
                     <div className={`text-[10px] mt-1 opacity-70 ${msg.role === 'user' ? 'text-blue-100' : 'text-slate-400'}`}>
                       {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </div>
-                    
+
                     {msg.role === 'assistant' && (
-                      <button 
+                      <button
                         onClick={() => speak(msg.content)}
+                        aria-label={isSpeaking ? "Stop reading" : "Read aloud"}
                         className="mt-2 p-1 hover:bg-slate-100 rounded-full transition-colors text-slate-400 hover:text-blue-600"
                       >
                         {isSpeaking ? <VolumeX size={14} /> : <Volume2 size={14} />}
@@ -238,13 +230,19 @@ export default function AIChatbot() {
                   type="text"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  onKeyPress={(e) => e.key === 'Enter' && handleSend()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSend();
+                    }
+                  }}
                   placeholder="Type your question..."
                   className="flex-1 px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
                 />
                 <button
                   onClick={() => handleSend()}
                   disabled={!input.trim() || isLoading}
+                  aria-label="Send message"
                   className="p-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
                   <Send size={18} />
