@@ -1,20 +1,27 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { Search, MapPin, Phone, Users, Activity, Building, Car, Factory, Construction, Map, Globe } from 'lucide-react';
+import { Search, MapPin, Phone, Mail, Users, Activity, Building, Car, Factory, Construction, Map, Globe, List, AlertTriangle, RefreshCw } from 'lucide-react';
 import dynamic from 'next/dynamic';
 
-// Dynamic import for maps
 const DelhiGeographicalMap = dynamic(() => import('@/components/maps/DelhiGeographicalMap'), {
   ssr: false,
-  loading: () => <div className="h-[600px] bg-slate-100 animate-pulse rounded-xl flex items-center justify-center">Loading Delhi Map...</div>
+  loading: () => <div className="h-[400px] bg-slate-100 animate-pulse rounded-xl flex items-center justify-center">Loading Delhi Map...</div>
 });
 
 const WardGeographicalMap = dynamic(() => import('@/components/maps/WardGeographicalMap'), {
   ssr: false,
   loading: () => <div className="h-[400px] bg-slate-100 animate-pulse rounded-xl flex items-center justify-center">Loading Ward Map...</div>
 });
+
+interface OfficerInfo {
+  name: string;
+  designation?: string;
+  email?: string;
+  contact: string;
+  address: string;
+}
 
 interface Ward {
   wardId: string;
@@ -28,11 +35,7 @@ interface Ward {
     lat: number;
     lng: number;
   };
-  officer?: {
-    name: string;
-    contact: string;
-    address: string;
-  };
+  officer?: OfficerInfo;
   pollutionSources?: {
     vehicular: number;
     industrial: number;
@@ -43,173 +46,109 @@ interface Ward {
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5001';
 
-// Delhi ward names (actual ward names)
-const DELHI_WARDS = [
-  "Narela", "Bankner", "Holambi Kalan", "Alipur", "Bakhtawarpur", "Burari", "Kadipur", "Mukundpur", 
-  "Sant Nagar", "Jharoda", "Timarpur", "Malka Ganj", "Mukherjee Nagar", "Dhirpur", "Adarsh Nagar",
-  "Azadpur", "Bhalswa", "Jahangir Puri", "Sarup Nagar", "Samaypur Badli", "Rohini-A", "Rohini-B",
-  "Rithala", "Vijay Vihar", "Budh Vihar", "Pooth Kalan", "Begumpur", "Shahbaad Dairy", "Pooth Khurd",
-  "Bawana", "Nangal Thakran", "Kanjhawala", "Rani Khera", "Nangloi", "Mundka", "Nilothi", "Kirari",
-  "Prem Nagar", "Mubarikpur", "Nithari", "Aman Vihar", "Mangol Puri", "Sultanpuri-A", "Sultanpuri-B",
-  "Jawalapuri", "Nangloi Jat", "Nihal Vihar", "Guru Harkishan Nagar", "Mangolpuri-A", "Mangolpuri-B",
-  "Rohini-C", "Rohini-F", "Rohini-E", "Rohini-D", "Shalimar Bagh-A", "Shalimar Bagh-B", "Pitam Pura",
-  "Saraswati Vihar", "Paschim Vihar", "Rani Bagh", "Kohat Enclave", "Shakur Pur", "Tri Nagar",
-  "Keshav Puram", "Ashok Vihar", "Wazir Pur", "Sangam Park", "Model Town", "Kamla Nagar", "Shastri Nagar",
-  "Kishan Ganj", "Sadar Bazar", "Civil Lines", "Chandni Chowk", "Jama Masjid", "Chandani Mahal",
-  "Delhi Gate", "Bazar Sita Ram", "Ballimaran", "Ram Nagar", "Quraish Nagar", "Pahar Ganj", "Karol Bagh",
-  "Dev Nagar", "West Patel Nagar", "East Patel Nagar", "Ranjeet Nagar", "Baljeet Nagar", "Karam Pura",
-  "Moti Nagar", "Ramesh Nagar", "Punjabi Bagh", "Madipur", "Raghubir Nagar", "Vishnu Garden",
-  "Rajouri Garden", "Chaukhandi Nagar", "Subhash Nagar", "Hari Nagar", "Fateh Nagar", "Tilak Nagar",
-  "Khyala", "Keshopur", "Janak Puri South", "Mahaveer Enclave", "Janak Puri West", "Vikas Puri",
-  "Hastsal", "Vikas Nagar", "Kunwar Singh Nagar", "Baprola", "Sainik Enclave", "Mohan Garden",
-  "Nawada", "Uttam Nagar", "Binda Pur", "Dabri", "Sagarpur", "Manglapuri", "Dwarka-B", "Dwarka-A",
-  "Matiala", "Kakrola", "Nangli Sakrawati", "Chhawala", "Isapur", "Najafgarh", "Dichaon Kalan",
-  "Roshan Pura", "Dwarka-C", "Bijwasan", "Kapashera", "Mahipalpur", "Raj Nagar", "Palam", "Madhu Vihar",
-  "Mahavir Enclave", "Sadh Nagar", "Naraina", "Inder Puri", "Rajinder Nagar", "Daryaganj",
-  "Sidhartha Nagar", "Lajpat Nagar", "Andrews Ganj", "Amar Colony", "Kotla Mubarakpur", "Hauz Khas",
-  "Malviya Nagar", "Green Park", "Munirka", "R.K. Puram", "Vasant Vihar", "Lado Sarai", "Mehrauli",
-  "Vasant Kunj", "Aya Nagar", "Bhati", "Chhatarpur", "Said-ul-Ajaib", "Deoli", "Tigri", "Sangam Vihar-A",
-  "Dakshin Puri", "Madangir", "Pushp Vihar", "Khanpur", "Sangam Vihar-C", "Sangam Vihar-B",
-  "Tughlakabad Ext.", "Chitaranjan Park", "Chirag Delhi", "Greater Kailash", "Sri Niwas Puri",
-  "Kalkaji", "Govind Puri", "Harkesh Nagar", "Tughlakabad", "Pul Pehladpur", "Badarpur", "Molarband",
-  "Meethapur", "Hari Nagar Ext.", "Jaitpur", "M.P. Khadar East", "M.P. Khadar West", "Sarita Vihar",
-  "Abul Fazal Enclave", "Zakir Nagar", "New Ashok Nagar", "Mayur Vihar Ph-I", "Trilokpuri", "Kondli",
-  "Gharoli", "Kalyanpuri", "Mayur Vihar Ph-II", "Patpar Ganj", "Vinod Nagar", "Mandawali", "Pandav Nagar",
-  "Lalita Park", "Shakarpur", "Laxmi Nagar", "Preet Vihar", "I.P. Extension", "Anand Vihar",
-  "Vishwas Nagar", "Anarkali", "Jagat Puri", "Geeta Colony", "Krishna Nagar", "Gandhi Nagar",
-  "Shastri Park", "Azad Nagar", "Shahdara", "Jhilmil", "Dilshad Colony", "Sundar Nagri", "Dilshad Garden",
-  "Nand Nagri", "Ashok Nagar", "Ram Nagar East", "Rohtash Nagar", "Welcome Colony", "Seelampur",
-  "Gautam Puri", "Chauhan Banger", "Maujpur", "Braham Puri", "Bhajanpura", "Ghonda", "Yamuna Vihar",
-  "Subhash Mohalla", "Kabir Nagar", "Gorakh Park", "Kardam Puri", "Harsh Vihar", "Saboli", "Gokal Puri",
-  "Joharipur", "Karawal Nagar-E", "Dayalpur", "Mustafabad", "Nehru Vihar", "Brij Puri", "Sri Ram Colony",
-  "Sadatpur", "Karawal Nagar-W", "Sonia Vihar", "Sabapur"
-];
-
-// Ward coordinates mapping
-const WARD_COORDINATES: { [key: string]: { lat: number; lng: number } } = {
-  'Narela': { lat: 28.8544, lng: 77.0917 },
-  'Bankner': { lat: 28.8200, lng: 77.1100 },
-  'Holambi Kalan': { lat: 28.8300, lng: 77.1200 },
-  'Alipur': { lat: 28.8044, lng: 77.1436 },
-  'Rohini-A': { lat: 28.7041, lng: 77.1025 },
-  'Rohini-B': { lat: 28.7141, lng: 77.1125 },
-  'Dwarka-A': { lat: 28.5921, lng: 77.0460 },
-  'Dwarka-B': { lat: 28.5821, lng: 77.0560 },
-  'Dwarka-C': { lat: 28.5721, lng: 77.0660 },
-  'Connaught Place': { lat: 28.6315, lng: 77.2167 },
-  'Karol Bagh': { lat: 28.6519, lng: 77.1909 },
-  'Lajpat Nagar': { lat: 28.5677, lng: 77.2436 },
-  'Vasant Kunj': { lat: 28.5244, lng: 77.1588 },
-  'Mehrauli': { lat: 28.5244, lng: 77.1855 },
-  'Shahdara': { lat: 28.6692, lng: 77.2889 },
-  'Najafgarh': { lat: 28.6089, lng: 76.9794 },
-  'Chandni Chowk': { lat: 28.6506, lng: 77.2303 },
-  'Delhi Gate': { lat: 28.6406, lng: 77.2403 },
-  'Jama Masjid': { lat: 28.6506, lng: 77.2333 },
-  'Civil Lines': { lat: 28.6706, lng: 77.2203 }
-};
-
 export default function EnhancedWardsPage() {
   const [wards, setWards] = useState<Ward[]>([]);
   const [selectedWard, setSelectedWard] = useState<Ward | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [selectedZone, setSelectedZone] = useState('All Zones');
+  const [viewMode, setViewMode] = useState<'map' | 'directory'>('map');
   const [showDelhiMap, setShowDelhiMap] = useState(true);
-
-  useEffect(() => {
-    fetchWards();
-  }, []);
-
-  const fetchWards = async () => {
-    try {
-      setLoading(true);
-      console.log('Fetching wards from:', `${BACKEND_URL}/api/pollution/wards`);
-      
-      // Fetch real ward data from backend
-      const response = await fetch(`${BACKEND_URL}/api/pollution/wards`);
-      
-      console.log('Response status:', response.status);
-      
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('Response error:', errorText);
-        throw new Error(`Failed to fetch ward data: ${response.status}`);
-      }
-      
-      const data = await response.json();
-      console.log('Received data:', data);
-      
-      if (!data.success || !data.data?.wards) {
-        console.error('Invalid response format:', data);
-        throw new Error('Invalid response format');
-      }
-      
-      console.log('Number of wards:', data.data.wards.length);
-      
-      // Map backend data to Ward interface
-      const wardsData: Ward[] = data.data.wards.map((wardData: any) => {
-        const wardNumber = wardData.ward_number;
-        const wardName = wardData.ward_name;
-        const aqi = wardData.aqi || 0;
-        
-        // Get coordinates from mapping or use from backend
-        const coordinates = WARD_COORDINATES[wardName] || 
-          (wardData.city_geo ? { lat: wardData.city_geo[0], lng: wardData.city_geo[1] } : 
-          { lat: 28.6139, lng: 77.2090 });
-        
-        return {
-          wardId: wardNumber,
-          wardName: wardName,
-          aqi: aqi,
-          status: getStatusFromAQI(aqi),
-          sourceStation: wardData.city_name || `${wardName} Monitoring Station`,
-          zone: wardData.zone || 'Unknown Zone',
-          ranking: 0, // Will be set after sorting
-          coordinates,
-          officer: {
-            name: `Ward Officer ${wardName.split(' ')[0]}`,
-            contact: `+91 98765${wardNumber.padStart(5, '0')}`,
-            address: `Ward Office, ${wardName}, Delhi`
-          },
-          pollutionSources: {
-            vehicular: Math.floor((wardData.iaqi_no2 || 20) / 2),
-            industrial: Math.floor((wardData.iaqi_so2 || 10) * 2),
-            construction: Math.floor((wardData.iaqi_pm10 || 50) / 3),
-            residential: Math.floor((wardData.iaqi_co || 5) * 2)
-          }
-        };
-      });
-
-      // Sort by AQI (best to worst) and assign rankings
-      const sortedWards = wardsData.sort((a, b) => a.aqi - b.aqi);
-      sortedWards.forEach((ward, index) => {
-        ward.ranking = index + 1;
-      });
-
-      console.log('Processed wards:', sortedWards.length);
-      setWards(sortedWards);
-    } catch (error) {
-      console.error('Error fetching wards:', error);
-      // Fallback to empty state or show error message
-      setWards([]);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const getStatusFromAQI = (aqi: number): string => {
     if (aqi <= 50) return 'Good';
     if (aqi <= 100) return 'Moderate';
     if (aqi <= 200) return 'Poor';
+    if (aqi <= 300) return 'Very Poor';
     return 'Severe';
   };
+
+  const fetchWards = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const response = await fetch(`${BACKEND_URL}/api/pollution/wards`);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch ward data (HTTP ${response.status}). Make sure the backend server is running on ${BACKEND_URL}.`);
+      }
+
+      const data = await response.json();
+      if (!data.success || !data.data?.wards) {
+        throw new Error('Invalid response format from backend');
+      }
+
+      const wardsData: Ward[] = data.data.wards.map((wardData: any) => {
+        const wardNumber = String(wardData.ward_number || '');
+        const wardName = wardData.ward_name || `Ward ${wardNumber}`;
+        const aqi = Number(wardData.aqi) || 0;
+
+        const coordinates =
+          Array.isArray(wardData.city_geo) && wardData.city_geo.length >= 2
+            ? { lat: Number(wardData.city_geo[0]), lng: Number(wardData.city_geo[1]) }
+            : { lat: 28.6139, lng: 77.2090 };
+
+        // Normalized indicative source shares from pollutant ratios
+        const rawV = Math.max(0, (Number(wardData.iaqi_no2) || 0) * 1.5);
+        const rawI = Math.max(0, (Number(wardData.iaqi_so2) || 0) * 3.0);
+        const rawC = Math.max(0, (Number(wardData.iaqi_pm10) || 0) * 0.4);
+        const rawR = Math.max(0, (Number(wardData.iaqi_co) || 0) * 3.0);
+        const totalRaw = rawV + rawI + rawC + rawR || 1;
+
+        return {
+          wardId: wardNumber,
+          wardName,
+          aqi,
+          status: getStatusFromAQI(aqi),
+          sourceStation: wardData.city_name || `${wardName} Monitoring Station`,
+          zone: wardData.zone || 'Unknown Zone',
+          ranking: 0,
+          coordinates,
+          officer: wardData.officer
+            ? {
+                name: wardData.officer.name || 'N/A',
+                designation: wardData.officer.designation || 'Nodal Officer',
+                email: wardData.officer.email || 'N/A',
+                contact: wardData.officer.contact || 'N/A',
+                address: wardData.officer.address || 'N/A'
+              }
+            : undefined,
+          pollutionSources: {
+            vehicular: Math.round((rawV / totalRaw) * 100),
+            industrial: Math.round((rawI / totalRaw) * 100),
+            construction: Math.round((rawC / totalRaw) * 100),
+            residential: Math.round((rawR / totalRaw) * 100)
+          }
+        };
+      });
+
+      const sortedWards = wardsData.sort((a, b) => a.aqi - b.aqi);
+      sortedWards.forEach((ward, index) => {
+        ward.ranking = index + 1;
+      });
+
+      setWards(sortedWards);
+    } catch (err: any) {
+      console.error('Error fetching wards:', err);
+      setError(err?.message || 'Unable to load Delhi ward data.');
+      setWards([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchWards();
+  }, [fetchWards]);
 
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'Good': return 'text-green-600';
       case 'Moderate': return 'text-yellow-600';
       case 'Poor': return 'text-orange-600';
-      case 'Severe': return 'text-red-600';
+      case 'Very Poor': return 'text-red-500';
+      case 'Severe': return 'text-red-700';
       default: return 'text-slate-600';
     }
   };
@@ -221,9 +160,18 @@ export default function EnhancedWardsPage() {
     return 'text-red-600 bg-red-50';
   };
 
-  const filteredWards = wards.filter(ward =>
-    ward.wardName.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const zones = ['All Zones', ...Array.from(new Set(wards.map(w => w.zone))).sort()];
+
+  const filteredWards = wards.filter(ward => {
+    const q = searchTerm.toLowerCase();
+    const matchesSearch =
+      ward.wardName.toLowerCase().includes(q) ||
+      ward.wardId.toLowerCase().includes(q) ||
+      ward.zone.toLowerCase().includes(q) ||
+      (ward.officer?.name || '').toLowerCase().includes(q);
+    const matchesZone = selectedZone === 'All Zones' || ward.zone === selectedZone;
+    return matchesSearch && matchesZone;
+  });
 
   if (loading) {
     return (
@@ -231,7 +179,7 @@ export default function EnhancedWardsPage() {
         <div className="flex items-center justify-center min-h-[50vh]">
           <div className="text-center">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-            <p className="text-slate-600">Loading Delhi wards...</p>
+            <p className="text-slate-600">Loading Delhi wards and officer details...</p>
           </div>
         </div>
       </div>
@@ -240,39 +188,196 @@ export default function EnhancedWardsPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        {/* Header */}
-        <motion.div 
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
-        >
+      {/* Header */}
+      <motion.div
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4"
+      >
+        <div>
           <h1 className="text-4xl font-black text-slate-900 tracking-tight mb-2">Delhi Wards</h1>
-          <p className="text-slate-500 font-medium">Explore pollution data across all 250 wards of Delhi (Ranked by Performance)</p>
-        </motion.div>
+          <p className="text-slate-500 font-medium">
+            Explore pollution data and nodal officer details across {wards.length || 250} wards of Delhi
+          </p>
+        </div>
 
+        {/* View Toggle */}
+        <div className="flex items-center gap-2 bg-white p-1 rounded-xl border border-slate-200 shadow-sm w-fit">
+          <button
+            onClick={() => setViewMode('map')}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-colors ${
+              viewMode === 'map' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <Globe size={16} />
+            Map & Details
+          </button>
+          <button
+            onClick={() => setViewMode('directory')}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-colors ${
+              viewMode === 'directory' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <List size={16} />
+            All Wards & Officers ({filteredWards.length})
+          </button>
+        </div>
+      </motion.div>
+
+      {/* Error State */}
+      {error && (
+        <div className="mb-8 p-6 bg-red-50 border border-red-200 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-6 h-6 text-red-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <h3 className="font-semibold text-red-900">Unable to load ward data</h3>
+              <p className="text-sm text-red-700 mt-1">{error}</p>
+            </div>
+          </div>
+          <button
+            onClick={fetchWards}
+            className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm font-medium flex items-center gap-2"
+          >
+            <RefreshCw size={14} />
+            Retry
+          </button>
+        </div>
+      )}
+
+      {viewMode === 'directory' ? (
+        /* Full Searchable Directory of All Wards & Officers */
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+              <input
+                type="text"
+                placeholder="Search by ward name, number, zone, or officer name..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <select
+              value={selectedZone}
+              onChange={(e) => setSelectedZone(e.target.value)}
+              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              {zones.map(z => (
+                <option key={z} value={z}>{z}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+                <tr>
+                  <th className="px-4 py-3">Rank</th>
+                  <th className="px-4 py-3">Ward</th>
+                  <th className="px-4 py-3">Zone</th>
+                  <th className="px-4 py-3">AQI</th>
+                  <th className="px-4 py-3">Officer Name & Designation</th>
+                  <th className="px-4 py-3">Contact</th>
+                  <th className="px-4 py-3">Office Address</th>
+                  <th className="px-4 py-3">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredWards.map((ward) => (
+                  <tr key={ward.wardId} className="hover:bg-slate-50">
+                    <td className="px-4 py-3">
+                      <span className={`text-xs px-2 py-1 rounded-full font-bold ${getRankingColor(ward.ranking)}`}>
+                        #{ward.ranking}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-semibold text-slate-900">{ward.wardName}</div>
+                      <div className="text-xs text-slate-500">Ward #{ward.wardId}</div>
+                    </td>
+                    <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{ward.zone}</td>
+                    <td className="px-4 py-3">
+                      <div className="font-bold text-slate-900">{ward.aqi}</div>
+                      <div className={`text-xs font-medium ${getStatusColor(ward.status)}`}>{ward.status}</div>
+                    </td>
+                    <td className="px-4 py-3 min-w-[200px]">
+                      <div className="font-medium text-slate-900">{ward.officer?.name || 'N/A'}</div>
+                      <div className="text-xs text-slate-500">{ward.officer?.designation || 'Nodal Officer'}</div>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {ward.officer?.contact && ward.officer.contact !== 'N/A' ? (
+                        <a href={`tel:${ward.officer.contact.replace(/\s+/g, '')}`} className="text-blue-600 hover:underline flex items-center gap-1 text-xs">
+                          <Phone size={12} /> {ward.officer.contact}
+                        </a>
+                      ) : (
+                        <span className="text-xs text-slate-400">Phone N/A</span>
+                      )}
+                      {ward.officer?.email && ward.officer.email !== 'N/A' && (
+                        <a href={`mailto:${ward.officer.email}`} className="text-slate-600 hover:text-blue-600 hover:underline flex items-center gap-1 text-xs mt-1">
+                          <Mail size={12} /> {ward.officer.email}
+                        </a>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-600 max-w-[220px]">
+                      {ward.officer?.address || 'N/A'}
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        onClick={() => {
+                          setSelectedWard(ward);
+                          setShowDelhiMap(false);
+                          setViewMode('map');
+                        }}
+                        className="px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg text-xs font-medium whitespace-nowrap"
+                      >
+                        View Map
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {filteredWards.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-12 text-center text-slate-500">
+                      No wards match your filter.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        /* Map & Ward Details View */
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
           {/* Left Sidebar - Ward List */}
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             className="lg:col-span-1"
           >
             <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-              {/* Search */}
-              <div className="p-4 border-b border-slate-100">
+              <div className="p-4 border-b border-slate-100 space-y-2">
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
                   <input
                     type="text"
-                    placeholder="Search wards..."
+                    placeholder="Search wards or officers..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   />
                 </div>
+                <select
+                  value={selectedZone}
+                  onChange={(e) => setSelectedZone(e.target.value)}
+                  className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  {zones.map(z => (
+                    <option key={z} value={z}>{z}</option>
+                  ))}
+                </select>
               </div>
 
-              {/* Ward List */}
               <div className="max-h-[600px] overflow-y-auto">
                 {filteredWards.map((ward) => (
                   <div
@@ -286,14 +391,19 @@ export default function EnhancedWardsPage() {
                     }`}
                   >
                     <div className="flex justify-between items-start">
-                      <div className="flex-1">
+                      <div className="flex-1 min-w-0 pr-2">
                         <div className="flex items-center gap-2 mb-1">
-                          <span className={`text-xs px-2 py-1 rounded-full font-bold ${getRankingColor(ward.ranking)}`}>
+                          <span className={`text-xs px-2 py-0.5 rounded-full font-bold ${getRankingColor(ward.ranking)}`}>
                             #{ward.ranking}
                           </span>
                         </div>
-                        <h4 className="font-medium text-slate-900 text-sm">{ward.wardName}</h4>
-                        <p className="text-xs text-slate-500 mt-1">Ward #{ward.wardId}</p>
+                        <h4 className="font-medium text-slate-900 text-sm truncate">{ward.wardName}</h4>
+                        <p className="text-xs text-slate-500 mt-0.5">Ward #{ward.wardId} • {ward.zone}</p>
+                        {ward.officer?.name && ward.officer.name !== 'N/A' && (
+                          <p className="text-[11px] text-blue-700 mt-1 truncate">
+                            {ward.officer.name}
+                          </p>
+                        )}
                       </div>
                       <div className="text-right">
                         <div className="text-lg font-bold text-slate-900">{ward.aqi}</div>
@@ -304,20 +414,24 @@ export default function EnhancedWardsPage() {
                     </div>
                   </div>
                 ))}
+                {filteredWards.length === 0 && !error && (
+                  <div className="p-8 text-center text-sm text-slate-500">
+                    No wards found.
+                  </div>
+                )}
               </div>
             </div>
           </motion.div>
 
           {/* Right Content - Map and Details */}
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             className="lg:col-span-3 space-y-6"
           >
             {showDelhiMap || !selectedWard ? (
-              /* Delhi Overview Geographical Map */
               <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-                <div className="flex justify-between items-center mb-6">
+                <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
                   <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
                     <Globe className="w-6 h-6 text-blue-600" />
                     Delhi Geographical Heatmap
@@ -325,7 +439,7 @@ export default function EnhancedWardsPage() {
                   <div className="flex items-center gap-4">
                     <div className="flex items-center gap-2 text-sm text-slate-500">
                       <Activity size={16} />
-                      <span>250 Wards</span>
+                      <span>{filteredWards.length} Wards</span>
                     </div>
                     {selectedWard && (
                       <button
@@ -338,13 +452,15 @@ export default function EnhancedWardsPage() {
                     )}
                   </div>
                 </div>
-                <DelhiGeographicalMap wards={wards} onWardSelect={(ward) => {
-                  setSelectedWard(ward as Ward);
-                  setShowDelhiMap(false);
-                }} />
+                <DelhiGeographicalMap
+                  wards={filteredWards}
+                  onWardSelect={(ward) => {
+                    setSelectedWard(ward as Ward);
+                    setShowDelhiMap(false);
+                  }}
+                />
               </div>
             ) : (
-              /* Selected Ward Details */
               <>
                 {/* Ward Header */}
                 <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
@@ -379,29 +495,29 @@ export default function EnhancedWardsPage() {
                       <div className="flex items-center justify-center mb-2">
                         <Car className="w-5 h-5 text-blue-600" />
                       </div>
-                      <div className="text-lg font-bold text-slate-900">{selectedWard.pollutionSources?.vehicular}%</div>
-                      <div className="text-xs text-slate-500">Vehicular</div>
+                      <div className="text-lg font-bold text-slate-900">{selectedWard.pollutionSources?.vehicular ?? 0}%</div>
+                      <div className="text-xs text-slate-500">Vehicular (est.)</div>
                     </div>
                     <div className="text-center p-3 bg-slate-50 rounded-lg">
                       <div className="flex items-center justify-center mb-2">
                         <Factory className="w-5 h-5 text-red-600" />
                       </div>
-                      <div className="text-lg font-bold text-slate-900">{selectedWard.pollutionSources?.industrial}%</div>
-                      <div className="text-xs text-slate-500">Industrial</div>
+                      <div className="text-lg font-bold text-slate-900">{selectedWard.pollutionSources?.industrial ?? 0}%</div>
+                      <div className="text-xs text-slate-500">Industrial (est.)</div>
                     </div>
                     <div className="text-center p-3 bg-slate-50 rounded-lg">
                       <div className="flex items-center justify-center mb-2">
                         <Construction className="w-5 h-5 text-orange-600" />
                       </div>
-                      <div className="text-lg font-bold text-slate-900">{selectedWard.pollutionSources?.construction}%</div>
-                      <div className="text-xs text-slate-500">Construction</div>
+                      <div className="text-lg font-bold text-slate-900">{selectedWard.pollutionSources?.construction ?? 0}%</div>
+                      <div className="text-xs text-slate-500">Construction (est.)</div>
                     </div>
                     <div className="text-center p-3 bg-slate-50 rounded-lg">
                       <div className="flex items-center justify-center mb-2">
                         <Building className="w-5 h-5 text-green-600" />
                       </div>
-                      <div className="text-lg font-bold text-slate-900">{selectedWard.pollutionSources?.residential}%</div>
-                      <div className="text-xs text-slate-500">Residential</div>
+                      <div className="text-lg font-bold text-slate-900">{selectedWard.pollutionSources?.residential ?? 0}%</div>
+                      <div className="text-xs text-slate-500">Residential (est.)</div>
                     </div>
                   </div>
                 </div>
@@ -423,27 +539,60 @@ export default function EnhancedWardsPage() {
                       <div className="p-2 bg-blue-50 rounded-lg">
                         <Users className="w-5 h-5 text-blue-600" />
                       </div>
-                      <h3 className="text-lg font-semibold text-slate-900">Ward Officer</h3>
+                      <h3 className="text-lg font-semibold text-slate-900">Ward Officer (MCD)</h3>
                     </div>
-                    
-                    {selectedWard.officer && (
+
+                    {selectedWard.officer ? (
                       <div className="space-y-3">
                         <div>
-                          <p className="font-medium text-slate-900">{selectedWard.officer.name}</p>
-                          <p className="text-sm text-slate-500">Nodal Officer</p>
+                          <p className="font-semibold text-slate-900">{selectedWard.officer.name}</p>
+                          <p className="text-sm text-slate-500">{selectedWard.officer.designation || 'Nodal Officer'}</p>
                         </div>
                         <div className="flex items-center gap-2">
-                          <Phone size={16} className="text-slate-400" />
-                          <span className="text-sm text-slate-600">{selectedWard.officer.contact}</span>
+                          <Phone size={16} className="text-slate-400 flex-shrink-0" />
+                          {selectedWard.officer.contact !== 'N/A' ? (
+                            <a href={`tel:${selectedWard.officer.contact.replace(/\s+/g, '')}`} className="text-sm text-blue-600 hover:underline">
+                              {selectedWard.officer.contact}
+                            </a>
+                          ) : (
+                            <span className="text-sm text-slate-500">Not available</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Mail size={16} className="text-slate-400 flex-shrink-0" />
+                          {selectedWard.officer.email && selectedWard.officer.email !== 'N/A' ? (
+                            <a href={`mailto:${selectedWard.officer.email}`} className="text-sm text-blue-600 hover:underline break-all">
+                              {selectedWard.officer.email}
+                            </a>
+                          ) : (
+                            <span className="text-sm text-slate-500">Not available</span>
+                          )}
                         </div>
                         <div className="flex items-start gap-2">
-                          <MapPin size={16} className="text-slate-400 mt-0.5" />
+                          <MapPin size={16} className="text-slate-400 mt-0.5 flex-shrink-0" />
                           <span className="text-sm text-slate-600">{selectedWard.officer.address}</span>
                         </div>
-                        <button className="w-full mt-4 py-2 px-4 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium">
-                          Contact Officer
-                        </button>
+                        <div className="flex gap-2 mt-4">
+                          {selectedWard.officer.contact !== 'N/A' && (
+                            <a
+                              href={`tel:${selectedWard.officer.contact.replace(/\s+/g, '')}`}
+                              className="flex-1 text-center py-2 px-4 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+                            >
+                              Call Officer
+                            </a>
+                          )}
+                          {selectedWard.officer.email && selectedWard.officer.email !== 'N/A' && (
+                            <a
+                              href={`mailto:${selectedWard.officer.email}`}
+                              className="flex-1 text-center py-2 px-4 bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200 transition-colors text-sm font-medium"
+                            >
+                              Email Officer
+                            </a>
+                          )}
+                        </div>
                       </div>
+                    ) : (
+                      <p className="text-sm text-slate-500">Officer details not available for this ward.</p>
                     )}
                   </div>
 
@@ -455,20 +604,20 @@ export default function EnhancedWardsPage() {
                       </div>
                       <h3 className="text-lg font-semibold text-slate-900">Monitoring Station</h3>
                     </div>
-                    
+
                     <div className="space-y-3">
                       <div>
                         <p className="font-medium text-slate-900">{selectedWard.sourceStation}</p>
-                        <p className="text-sm text-slate-500">Primary monitoring station</p>
+                        <p className="text-sm text-slate-500">Assigned WAQI/CPCB monitoring station</p>
                       </div>
                       <div className="grid grid-cols-2 gap-4 mt-4">
                         <div className="text-center p-3 bg-slate-50 rounded-lg">
                           <div className="text-lg font-bold text-slate-900">{selectedWard.aqi}</div>
-                          <div className="text-xs text-slate-500">Current AQI</div>
+                          <div className="text-xs text-slate-500">AQI Reading</div>
                         </div>
                         <div className="text-center p-3 bg-slate-50 rounded-lg">
-                          <div className="text-lg font-bold text-green-600">Live</div>
-                          <div className="text-xs text-slate-500">Status</div>
+                          <div className="text-lg font-bold text-green-600">Station</div>
+                          <div className="text-xs text-slate-500">Source</div>
                         </div>
                       </div>
                     </div>
@@ -478,6 +627,7 @@ export default function EnhancedWardsPage() {
             )}
           </motion.div>
         </div>
-      </div>
+      )}
+    </div>
   );
 }
