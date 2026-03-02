@@ -72,7 +72,7 @@ export default function ComplaintsPage() {
           
           const response = await fetch(
             `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&accept-language=en`,
-            { headers: { 'User-Agent': 'WardAir-Hack4Delhi/1.0' } }
+            { headers: { 'User-Agent': 'Dilli-Pulse-Hack4Delhi/1.0' } }
           );
           
           const data = await response.json();

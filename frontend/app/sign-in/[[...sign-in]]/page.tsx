@@ -19,7 +19,7 @@ export default function SignInPage() {
           <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold">
             W
           </div>
-          WardAir
+          Dilli-Pulse
         </Link>
       </div>
 

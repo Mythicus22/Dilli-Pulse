@@ -27,13 +27,13 @@ export default function CitizenNavbar() {
             <Link href="/citizen" className="flex-shrink-0 flex items-center gap-2">
               <Image 
                 src="/logo.png" 
-                alt="WardAir Logo" 
+                alt="Dilli-Pulse Logo" 
                 width={32} 
                 height={32} 
                 className="rounded-lg h-auto"
               />
 
-              <span className="font-bold text-xl text-slate-900 hidden sm:block">WardAir</span>
+              <span className="font-bold text-xl text-slate-900 hidden sm:block">Dilli-Pulse</span>
             </Link>
           </div>
 

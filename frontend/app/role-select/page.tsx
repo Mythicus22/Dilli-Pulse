@@ -41,7 +41,7 @@ export default function RoleSelectPage() {
           <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold">
             W
           </div>
-          WardAir
+          Dilli-Pulse
         </Link>
       </div>
 
@@ -53,7 +53,7 @@ export default function RoleSelectPage() {
       >
         <div className="text-center mb-12">
           <h1 className="text-4xl md:text-5xl font-bold text-slate-900 mb-4">
-            Join WardAir
+            Join Dilli-Pulse
           </h1>
           <p className="text-xl text-slate-600">
             Are you a citizen concerned about air quality or an authority managing it?

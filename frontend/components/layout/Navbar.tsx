@@ -21,13 +21,13 @@ export default function Navbar() {
           >
             <Image 
               src="/logo.png" 
-              alt="WardAir Logo" 
+              alt="Dilli-Pulse Logo" 
               width={40} 
               height={40} 
               className="rounded-lg h-auto"
             />
 
-            <span className="text-xl tracking-tight text-white font-bold">WardAir</span>
+            <span className="text-xl tracking-tight text-white font-bold">Dilli-Pulse</span>
           </Link>
 
           {/* Desktop Nav */}

@@ -131,7 +131,7 @@ export default function PreviewSection() {
                 </div>
                 <div className="flex items-center">
                   <div className="px-2 py-0.5 bg-slate-800/50 border border-slate-700 rounded">
-                    <span className="text-slate-400 text-xs font-mono">wardair.gov.in</span>
+                    <span className="text-slate-400 text-xs font-mono">dilli-pulse.in</span>
                   </div>
                 </div>
               </div>
@@ -148,7 +148,7 @@ export default function PreviewSection() {
                 <div className="relative rounded-lg overflow-hidden shadow-lg shadow-black/50 border border-slate-700/30">
                   <img 
                     src="/dashboard-preview.jpeg" 
-                    alt="WardAir Dashboard Interface"
+                    alt="Dilli-Pulse Dashboard Interface"
                     className="w-full h-auto object-cover"
                   />
                   

@@ -9,7 +9,7 @@ import AIChatbot from "@/components/citizen/AIChatbot";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Ward-Wise Urban Air Pollution Action Dashboard",
+  title: "Dilli-Pulse — Ward-Wise Urban Air Pollution Action Dashboard",
   description: "Hyper-local air quality monitoring and action platform.",
 };
 

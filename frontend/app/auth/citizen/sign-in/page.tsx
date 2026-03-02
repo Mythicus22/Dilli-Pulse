@@ -58,7 +58,7 @@ export default function CitizenSignInPage() {
           <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold">
             W
           </div>
-          WardAir
+          Dilli-Pulse
         </Link>
       </div>
 
@@ -71,7 +71,7 @@ export default function CitizenSignInPage() {
         <div className="bg-white rounded-2xl shadow-xl p-8">
           <div className="text-center mb-8">
             <h1 className="text-3xl font-bold text-slate-900 mb-2">Welcome Back</h1>
-            <p className="text-slate-600">Sign in to your WardAir account</p>
+            <p className="text-slate-600">Sign in to your Dilli-Pulse account</p>
           </div>
 
           {error && (

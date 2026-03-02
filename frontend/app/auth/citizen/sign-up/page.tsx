@@ -69,7 +69,7 @@ export default function CitizenSignUpPage() {
           <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold">
             W
           </div>
-          WardAir
+          Dilli-Pulse
         </Link>
       </div>
 
@@ -82,7 +82,7 @@ export default function CitizenSignUpPage() {
         <div className="bg-white rounded-2xl shadow-xl p-8">
           <div className="text-center mb-8">
             <h1 className="text-3xl font-bold text-slate-900 mb-2">Create Account</h1>
-            <p className="text-slate-600">Join WardAir as a Citizen</p>
+            <p className="text-slate-600">Join Dilli-Pulse as a Citizen</p>
           </div>
 
           {error && (
