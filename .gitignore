@@ -1,22 +1,22 @@
 # Dependencies
-node_modules
+node_modules/
 .pnp
 .pnp.js
 
 # Testing
-coverage
+coverage/
 
-# Next.js
+# Next.js & Build Caches
 .next/
 /out/
-
-# Production
 /build
 /dist
+*.tsbuildinfo
 
 # Misc
 .DS_Store
 *.pem
+*.log
 
 # Debug
 npm-debug.log*
@@ -31,6 +31,13 @@ yarn-error.log*
 .env.production.local
 *.env
 *.env.local
+!.env.example
 
 # Vercel
 .vercel
+
+# Runtime Uploads & Generated Pipeline Files
+backend/uploads/
+data-pipeline/update_history.json
+data-pipeline/zone_summary.json
+data-pipeline/reports/
